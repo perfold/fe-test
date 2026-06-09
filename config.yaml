@@ -1,0 +1,32 @@
+data:
+  gt_chips_dir: data/chips/gt # output of extract_gt_chips.py
+  yolo_chips_dir: data/chips/yolo # output of extract_yolo_chips.py
+  cache_dir: data/cache
+  sample_dir: data/sample
+
+visdrone:
+  train_root: /home/perfold/Documents/Personal Projects/fe-test/data/input/VisDrone2019-DET-train
+  val_root: /path/to/VisDrone2019-DET-val
+
+chips:
+  min_size: 32 # skip chips smaller than this (px)
+  max_per_class: 2000 # cap per class to handle imbalance
+  image_size: 224 # resize to this before embedding
+
+  # occlusion/truncation filter (VisDrone flags: 0=none, 1=partial, 2=heavy)
+  max_occlusion: 1 # skip heavily occluded boxes (occlusion == 2)
+  max_truncation: 1 # skip heavily truncated boxes
+
+# VisDrone class mapping
+# 0=ignored, 11=others, both excluded
+classes:
+  1: pedestrian
+  2: person
+  3: bicycle
+  4: car
+  5: van
+  6: truck
+  7: tricycle
+  8: awning-tricycle
+  9: bus
+  10: motor

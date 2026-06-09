@@ -1,0 +1,15 @@
+# data
+data/
+
+# python stuff
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+.env
+venv/
+.venv/
+env/
