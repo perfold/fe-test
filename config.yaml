@@ -5,7 +5,7 @@ data:
   sample_dir: data/sample
 
 visdrone:
-  train_root: /home/perfold/Documents/Personal Projects/fe-test/data/input/VisDrone2019-DET-train
+  train_root: /path/to/VisDrone2019-DET-train
   val_root: /path/to/VisDrone2019-DET-val
 
 chips:
@@ -30,3 +30,15 @@ classes:
   8: awning-tricycle
   9: bus
   10: motor
+
+extractors: # Which extractors to run
+  - name: osnet_x0_25
+    enabled: true
+  - name: osnet_x1_0
+    enabled: true
+  - name: dinov3_convnext_tiny
+    enabled: false
+  - name: dinov3_convnext_small
+    enabled: false
+  - name: resnet18
+    enabled: false
