@@ -42,3 +42,13 @@ extractors: # Which extractors to run
     enabled: false
   - name: resnet18
     enabled: false
+
+eval:
+  knn_k: 5 # k for kNN-accuracy
+  umap_seed: 67 # fixed seed for reproducible UMAP plots
+  umap_n_neighbors: 15
+  umap_min_dist: 0.1
+
+results:
+  plots_dir: results/plots
+  metrics_dir: results/metrics
