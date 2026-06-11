@@ -9,3 +9,4 @@ torchreid
 transformers
 scikit-learn
 umap-learn
+hf

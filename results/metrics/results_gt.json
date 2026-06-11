@@ -1,6 +1,6 @@
 {
   "osnet_x0_25": {
-    "silhouette": -0.0033656959421932697,
+    "silhouette": -0.005444630514830351,
     "davies_bouldin": 8.829612676568079,
     "knn_accuracy": 0.5137625198815083,
     "per_class_knn": {
@@ -19,7 +19,7 @@
     "n_classes": 10
   },
   "osnet_x1_0": {
-    "silhouette": 0.0015216174069792032,
+    "silhouette": 0.002441787626594305,
     "davies_bouldin": 7.888639858356096,
     "knn_accuracy": 0.5910118223528132,
     "per_class_knn": {
@@ -33,6 +33,101 @@
       "tricycle": 0.6038506417736289,
       "truck": 0.795,
       "van": 0.796
+    },
+    "n_samples": 18822,
+    "n_classes": 10
+  },
+  "resnet18": {
+    "silhouette": -0.003440628759562969,
+    "davies_bouldin": 8.375798861052017,
+    "knn_accuracy": 0.5535543550205837,
+    "per_class_knn": {
+      "awning-tricycle": 0.6597061098221191,
+      "bicycle": 0.8124362895005097,
+      "bus": 0.9185,
+      "car": 0.925,
+      "motor": 0.788,
+      "pedestrian": 0.8315,
+      "person": 0.7328656233135457,
+      "tricycle": 0.6044340723453909,
+      "truck": 0.7575,
+      "van": 0.8065
+    },
+    "n_samples": 18822,
+    "n_classes": 10
+  },
+  "dinov3_convnext_tiny": {
+    "silhouette": 0.012119211256504059,
+    "davies_bouldin": 6.488883281974604,
+    "knn_accuracy": 0.6230998076415556,
+    "per_class_knn": {
+      "awning-tricycle": 0.7122969837587007,
+      "bicycle": 0.8654434250764526,
+      "bus": 0.9325,
+      "car": 0.9435,
+      "motor": 0.8075,
+      "pedestrian": 0.8745,
+      "person": 0.6934700485698867,
+      "tricycle": 0.6435239206534422,
+      "truck": 0.7685,
+      "van": 0.817
+    },
+    "n_samples": 18822,
+    "n_classes": 10
+  },
+  "dinov3_convnext_small": {
+    "silhouette": 0.023066280409693718,
+    "davies_bouldin": 5.985026072375232,
+    "knn_accuracy": 0.6565179734480427,
+    "per_class_knn": {
+      "awning-tricycle": 0.6790409899458624,
+      "bicycle": 0.8603465851172273,
+      "bus": 0.955,
+      "car": 0.945,
+      "motor": 0.8245,
+      "pedestrian": 0.8675,
+      "person": 0.7155963302752294,
+      "tricycle": 0.6569428238039673,
+      "truck": 0.7995,
+      "van": 0.832
+    },
+    "n_samples": 18822,
+    "n_classes": 10
+  },
+  "dinov3_convnext_base": {
+    "silhouette": 0.019141260534524918,
+    "davies_bouldin": 6.1306311487567,
+    "knn_accuracy": 0.670226116434016,
+    "per_class_knn": {
+      "awning-tricycle": 0.7014694508894045,
+      "bicycle": 0.8598369011213048,
+      "bus": 0.9525,
+      "car": 0.9525,
+      "motor": 0.827,
+      "pedestrian": 0.8735,
+      "person": 0.6999460334592552,
+      "tricycle": 0.661610268378063,
+      "truck": 0.828,
+      "van": 0.83
+    },
+    "n_samples": 18822,
+    "n_classes": 10
+  },
+  "dinov3_convnext_large": {
+    "silhouette": 0.01823875494301319,
+    "davies_bouldin": 6.019986534986696,
+    "knn_accuracy": 0.6660292023545915,
+    "per_class_knn": {
+      "awning-tricycle": 0.6589327146171694,
+      "bicycle": 0.8761467889908257,
+      "bus": 0.9465,
+      "car": 0.9465,
+      "motor": 0.82,
+      "pedestrian": 0.889,
+      "person": 0.6664867781975176,
+      "tricycle": 0.6849474912485414,
+      "truck": 0.8605,
+      "van": 0.8385
     },
     "n_samples": 18822,
     "n_classes": 10

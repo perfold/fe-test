@@ -36,12 +36,16 @@ extractors: # Which extractors to run
     enabled: true
   - name: osnet_x1_0
     enabled: true
-  - name: dinov3_convnext_tiny
-    enabled: false
-  - name: dinov3_convnext_small
-    enabled: false
   - name: resnet18
-    enabled: false
+    enabled: true
+  - name: dinov3_convnext_tiny
+    enabled: true
+  - name: dinov3_convnext_small
+    enabled: true
+  - name: dinov3_convnext_base
+    enabled: true
+  - name: dinov3_convnext_large
+    enabled: true
 
 eval:
   knn_k: 5 # k for kNN-accuracy

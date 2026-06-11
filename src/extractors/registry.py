@@ -8,11 +8,15 @@ def get_extractor(name: str, device: str = "cpu"):
         return OSNetExtractor(variant="osnet_x0_25", device=device)
     elif name == "osnet_x1_0":
         return OSNetExtractor(variant="osnet_x1_0", device=device)
+    elif name == "resnet18":
+        return ResNet18Extractor(device=device)
     elif name == "dinov3_convnext_tiny":
         return DINOv3ConvNeXtExtractor(variant="dinov3_convnext_tiny", device=device)
     elif name == "dinov3_convnext_small":
         return DINOv3ConvNeXtExtractor(variant="dinov3_convnext_small", device=device)
-    elif name == "resnet18":
-        return ResNet18Extractor(device=device)
+    elif name == "dinov3_convnext_base":
+        return DINOv3ConvNeXtExtractor(variant="dinov3_convnext_base", device=device)
+    elif name == "dinov3_convnext_large":
+        return DINOv3ConvNeXtExtractor(variant="dinov3_convnext_large", device=device)
     else:
         raise ValueError(f"Unknown extractor '{name}'. Check config.yaml.")
