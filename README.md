@@ -38,16 +38,17 @@ DINOv3 ConvNeXt-Base selected for finetuning. best kNN accuracy, strong silhouet
 
 ### After Finetuning (frozen Base + MLP head, triplet loss)
 
-| Model                           | Silhouette ↑ | DB Index ↓ | kNN Acc ↑ |
-| ------------------------------- | ------------ | ---------- | --------- |
-| DINOv3 ConvNeXt-Base + MLP head | **0.166**    | **3.50**   | **0.884** |
-| DINOv3 ConvNeXt-Base (frozen)   | 0.023        | 6.13       | 0.670     |
+| Model                                          | Silhouette ↑ | DB Index ↓ | kNN Acc ↑ |
+| ---------------------------------------------- | ------------ | ---------- | --------- |
+| DINOv3 ConvNeXt-Base + MLP head (supcon loss)  | **0.804**    | **0.274**  | **0.999** |
+| DINOv3 ConvNeXt-Base + MLP head (triplet loss) | 0.166        | 3.50       | 0.884     |
+| DINOv3 ConvNeXt-Base (frozen)                  | 0.023        | 6.13       | 0.670     |
 
 ### Visual comparison
 
-| OSNet x0_25 (deployed)                     | DINOv3 ConvNeXt-Base                                | DINOv3 ConvNeXt-Base + MLP Head                                  |
-| ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------- |
-| ![](results/plots/umap_osnet_x0_25_gt.png) | ![](results/plots/umap_dinov3_convnext_base_gt.png) | ![](results/plots/umap_dinov3_convnext_base_head_triplet_gt.png) |
+| OSNet x0_25 (deployed)                     | DINOv3 ConvNeXt-Base                                | DINOv3 ConvNeXt-Base + MLP Head (triplet loss)                   | DINOv3 ConvNeXt-Base + MLP Head (supcon loss)                   |
+| ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| ![](results/plots/umap_osnet_x0_25_gt.png) | ![](results/plots/umap_dinov3_convnext_base_gt.png) | ![](results/plots/umap_dinov3_convnext_base_head_triplet_gt.png) | ![](results/plots/umap_dinov3_convnext_base_head_supcon_gt.png) |
 
 ---
 
@@ -64,7 +65,7 @@ fe-test/
 │ ├── extract_gt_chips.py # crop GT chips from VisDrone annotations
 │ ├── run_embeddings.py # run extractors on chips, cache to .npz
 │ ├── evaluate.py # silhouette, DB, kNN-acc + UMAP plots
-│ └── finetune.py # triplet loss finetuning on mlp head, with frozen backbone
+│ └── finetune.py # triplet/supcon loss finetuning on mlp head, with frozen backbone
 │
 ├── src/
 │ └── extractors/
