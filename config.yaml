@@ -44,7 +44,9 @@ extractors: # Which extractors to run
     enabled: true
   - name: dinov3_convnext_large
     enabled: true
-  - name: dinov3_convnext_base_mlp_head
+  - name: dinov3_convnext_base_head_triplet
+    enabled: true
+  - name: dinov3_convnext_base_head_triplet
     enabled: true
 
 eval:
@@ -56,3 +58,14 @@ eval:
 results:
   plots_dir: results/plots
   metrics_dir: results/metrics
+
+finetune:
+  extractor: dinov3_convnext_base
+  epochs: 50
+  batch_size: 512
+  lr: 0.001
+  margin: 0.5
+  temperature: 0.2
+  hidden_dim: 512
+  output_dim: 256
+  save_dir: results/finetuned

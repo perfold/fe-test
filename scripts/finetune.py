@@ -9,7 +9,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 from tqdm import tqdm
 import yaml
 
@@ -57,6 +57,47 @@ class EmbeddingDataset(Dataset): # loads cached embeddings that dinov3 base extr
     def embedding_dim(self) -> int:
         return self.embeddings.shape[1]
 
+def make_balanced_sampler(dataset: EmbeddingDataset) -> WeightedRandomSampler:
+    labels = dataset.labels.numpy()
+    class_counts = np.bincount(labels)
+    class_weights = 1.0 / class_counts
+    sample_weights = class_weights[labels]
+    return WeightedRandomSampler(
+        weights=torch.from_numpy(sample_weights).float(),
+        num_samples=len(dataset),
+        replacement=True,
+    )
+
+# supervised contrastive loss
+def supcon_loss(
+    embeddings: torch.Tensor,
+    labels: torch.Tensor,
+    temperature: float = 0.2,
+
+) -> torch.Tensor:
+
+    device = embeddings.device
+    n = embeddings.shape[0]
+
+    # cosine similarity matrix
+    sim = torch.mm(embeddings, embeddings.T) / temperature
+
+    sim_max, _ = sim.max(dim=1, keepdim=True)
+    sim = sim - sim_max.detach()  
+
+    eye = torch.eye(n, dtype=torch.bool, device=device)
+    sim.masked_fill_(eye, float("-inf"))
+
+    labels_col = labels.unsqueeze(1)
+    same_class = (labels_col == labels_col.T) & ~eye 
+
+    log_probs = sim - torch.logsumexp(sim, dim=1, keepdim=True)
+
+    # mean over all positive pairs
+    n_positives = same_class.sum(dim=1).clamp(min=1)
+    loss = -(torch.where(same_class, log_probs, torch.zeros_like(log_probs))).sum(dim=1) / n_positives
+    return loss.mean()
+
 def batch_hard_triplet_loss( # triplet loss, pulls chips of the same classes together
     embeddings: torch.Tensor,
     labels: torch.Tensor,
@@ -88,6 +129,8 @@ def main():
                         help="Override finetune.extractor from config")
     parser.add_argument("--device", default=None,
                         help="cuda or cpu (default: cuda if available)")
+    parser.add_argument("--loss", choices=["supcon", "triplet"], default="triplet",
+                        help="Loss function to use (default: triplet)")
     args = parser.parse_args()
 
     with open(args.config) as f:
@@ -99,6 +142,7 @@ def main():
     batch_size   = ft_cfg.get("batch_size", 512)
     lr           = ft_cfg.get("lr", 1e-3)
     margin       = ft_cfg.get("margin", 0.5)
+    temperature   = ft_cfg.get("temperature", 0.2)
     hidden_dim   = ft_cfg.get("hidden_dim", 512)
     output_dim   = ft_cfg.get("output_dim", 256)
     save_dir     = Path(ft_cfg.get("save_dir", "results/finetuned"))
@@ -109,7 +153,6 @@ def main():
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
     print(f"Extractor: {extractor_name}")
-    print(f"Head: {None} → {hidden_dim} → {output_dim}-d")
 
     cache_path = cache_dir / f"{extractor_name}_gt.npz"
     if not cache_path.exists():
@@ -119,11 +162,12 @@ def main():
         )
 
     dataset = EmbeddingDataset(cache_path)
+    sampler = make_balanced_sampler(dataset)
     loader = DataLoader(
         dataset,
         batch_size=batch_size,
-        shuffle=True,
         drop_last=True, 
+        sampler=sampler
     )
 
     head = MLPHead(
@@ -149,7 +193,12 @@ def main():
 
             optimizer.zero_grad()
             projected = head(backbone_vecs)  
-            loss = batch_hard_triplet_loss(projected, labels, margin=margin)
+
+            if args.loss == "triplet":
+                loss = batch_hard_triplet_loss(projected, labels, margin=margin)
+            else:
+                loss = supcon_loss(projected, labels, temperature=temperature) 
+
             loss.backward()
             optimizer.step()
 
@@ -161,13 +210,15 @@ def main():
         print(f"Epoch {epoch:>5}/{epochs}  loss: {avg_loss:.4f}  "
               f"lr: {scheduler.get_last_lr()[0]:.6f}")
 
-    head_path = save_dir / f"{extractor_name}_mlp_head.pt"
+    suffix = f"{args.loss}"
+    head_path = save_dir / f"{extractor_name}_mlp_head_{suffix}.pt"
     torch.save({
         "state_dict": head.state_dict(),
         "input_dim": dataset.embedding_dim,
         "hidden_dim": hidden_dim,
         "output_dim": output_dim,
         "extractor": extractor_name,
+        "loss": args.loss
     }, head_path)
     print(f"\nHead weights saved to {head_path}")
 
@@ -180,7 +231,7 @@ def main():
             projected = head(backbone_vecs)
             all_projected.append(projected.cpu().float().numpy())
 
-    finetuned_cache = cache_dir / f"{extractor_name}_mlp_head_gt.npz"
+    finetuned_cache = cache_dir / f"{extractor_name}_head_{suffix}_gt.npz"
     np.savez_compressed(
         finetuned_cache,
         embeddings=np.concatenate(all_projected),

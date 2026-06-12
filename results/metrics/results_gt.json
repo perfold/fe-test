@@ -1,6 +1,6 @@
 {
   "osnet_x0_25": {
-    "silhouette": -0.003521681996062398,
+    "silhouette": -0.003771953983232379,
     "davies_bouldin": 8.829612676568079,
     "knn_accuracy": 0.5137625198815083,
     "per_class_knn": {
@@ -19,7 +19,7 @@
     "n_classes": 10
   },
   "osnet_x1_0": {
-    "silhouette": 0.0027081663720309734,
+    "silhouette": 0.0025551761500537395,
     "davies_bouldin": 7.888639858356096,
     "knn_accuracy": 0.5910118223528132,
     "per_class_knn": {
@@ -38,7 +38,7 @@
     "n_classes": 10
   },
   "resnet18": {
-    "silhouette": -0.0026173030491918325,
+    "silhouette": -0.0020840151701122522,
     "davies_bouldin": 8.375798861052017,
     "knn_accuracy": 0.5535543550205837,
     "per_class_knn": {
@@ -57,7 +57,7 @@
     "n_classes": 10
   },
   "dinov3_convnext_tiny": {
-    "silhouette": 0.012163006700575352,
+    "silhouette": 0.011190878227353096,
     "davies_bouldin": 6.488883281974604,
     "knn_accuracy": 0.6230998076415556,
     "per_class_knn": {
@@ -76,7 +76,7 @@
     "n_classes": 10
   },
   "dinov3_convnext_small": {
-    "silhouette": 0.02294311672449112,
+    "silhouette": 0.022953737527132034,
     "davies_bouldin": 5.985026072375232,
     "knn_accuracy": 0.6565179734480427,
     "per_class_knn": {
@@ -95,7 +95,7 @@
     "n_classes": 10
   },
   "dinov3_convnext_base": {
-    "silhouette": 0.02255593053996563,
+    "silhouette": 0.02106289751827717,
     "davies_bouldin": 6.1306311487567,
     "knn_accuracy": 0.670226116434016,
     "per_class_knn": {
@@ -114,7 +114,7 @@
     "n_classes": 10
   },
   "dinov3_convnext_large": {
-    "silhouette": 0.01840217411518097,
+    "silhouette": 0.018388275057077408,
     "davies_bouldin": 6.019986534986696,
     "knn_accuracy": 0.6660292023545915,
     "per_class_knn": {
@@ -132,21 +132,40 @@
     "n_samples": 18822,
     "n_classes": 10
   },
-  "dinov3_convnext_base_mlp_head": {
-    "silhouette": 0.16588442027568817,
-    "davies_bouldin": 3.4967075430512216,
-    "knn_accuracy": 0.8838589249096425,
+  "dinov3_convnext_base_head_triplet": {
+    "silhouette": 0.1499195545911789,
+    "davies_bouldin": 3.5337924779220473,
+    "knn_accuracy": 0.8987884805094183,
     "per_class_knn": {
-      "awning-tricycle": 0.720030935808198,
-      "bicycle": 0.9780835881753313,
+      "awning-tricycle": 0.8700696055684455,
+      "bicycle": 0.972986748216106,
       "bus": 1.0,
-      "car": 0.9965,
-      "motor": 0.921,
-      "pedestrian": 0.991,
-      "person": 0.8888289260658392,
-      "tricycle": 0.7736289381563594,
+      "car": 0.9985,
+      "motor": 0.904,
+      "pedestrian": 0.995,
+      "person": 0.9271451699946034,
+      "tricycle": 0.7555425904317387,
       "truck": 0.9935,
-      "van": 0.9505
+      "van": 0.955
+    },
+    "n_samples": 18822,
+    "n_classes": 10
+  },
+  "dinov3_convnext_base_head_supcon": {
+    "silhouette": 0.8035460114479065,
+    "davies_bouldin": 0.2738892894407363,
+    "knn_accuracy": 0.9997343534117162,
+    "per_class_knn": {
+      "awning-tricycle": 1.0,
+      "bicycle": 1.0,
+      "bus": 0.9995,
+      "car": 1.0,
+      "motor": 1.0,
+      "pedestrian": 1.0,
+      "person": 1.0,
+      "tricycle": 1.0,
+      "truck": 1.0,
+      "van": 0.999
     },
     "n_samples": 18822,
     "n_classes": 10

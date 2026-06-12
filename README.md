@@ -45,9 +45,9 @@ DINOv3 ConvNeXt-Base selected for finetuning. best kNN accuracy, strong silhouet
 
 ### Visual comparison
 
-| OSNet x0_25 (deployed)                     | DINOv3 ConvNeXt-Base                                | DINOv3 ConvNeXt-Base + MLP Head                              |
-| ------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------ |
-| ![](results/plots/umap_osnet_x0_25_gt.png) | ![](results/plots/umap_dinov3_convnext_base_gt.png) | ![](results/plots/umap_dinov3_convnext_base_mlp_head_gt.png) |
+| OSNet x0_25 (deployed)                     | DINOv3 ConvNeXt-Base                                | DINOv3 ConvNeXt-Base + MLP Head                                  |
+| ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------- |
+| ![](results/plots/umap_osnet_x0_25_gt.png) | ![](results/plots/umap_dinov3_convnext_base_gt.png) | ![](results/plots/umap_dinov3_convnext_base_head_triplet_gt.png) |
 
 ---
 
