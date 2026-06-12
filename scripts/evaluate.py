@@ -112,6 +112,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, default=Path("config.yaml"))
     parser.add_argument("--no-umap", action="store_true", help="Skip UMAP plots")
+    parser.add_argument("--split", choices=["gt", "val"], default="gt",
+                        help="Which chips to evaluate")
     args = parser.parse_args()
 
     with open(args.config) as f:
@@ -135,7 +137,7 @@ def main():
     all_results = {}
 
     for ext_name in enabled:
-        cache_path = cache_dir / f"{ext_name}_gt.npz"
+        cache_path = cache_dir / f"{ext_name}_{args.split}.npz"
         if not cache_path.exists():
             print(f"[{ext_name}] No cache at {cache_path}, run run_embeddings.py first.")
             continue
@@ -155,10 +157,10 @@ def main():
             print(f"{cls:<20} {acc:.3f}")
 
         if not args.no_umap:
-            plot_path = plots_dir / f"umap_{ext_name}_gt.png"
+            plot_path = plots_dir / f"umap_{ext_name}_{args.split}.png"
             make_umap_plot(
                 embeddings, labels,
-                title=f"{ext_name} UMAP (gt)",
+                title=f"{ext_name} UMAP ({args.split})",
                 out_path=plot_path,
                 umap_seed=umap_seed,
                 n_neighbors=umap_n,
@@ -166,14 +168,14 @@ def main():
             )
 
     # save metrics to JSON
-    metrics_path = metrics_dir / f"results_gt.json"
+    metrics_path = metrics_dir / f"results_{args.split}.json"
     with open(metrics_path, "w") as f:
         json.dump(all_results, f, indent=2)
     print(f"\nAll metrics saved to {metrics_path}")
 
     # print leaderboard
     print("\n" + "="*65)
-    print(f"LEADERBOARD")
+    print(f"LEADERBOARD ({args.split} split)")
     print("="*65)
     print(f"{'Extractor':<30} {'Silhouette':>12} {'DB Index':>10} {'kNN Acc':>10}")
     print("-"*65)

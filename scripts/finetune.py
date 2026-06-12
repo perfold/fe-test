@@ -122,6 +122,31 @@ def batch_hard_triplet_loss( # triplet loss, pulls chips of the same classes tog
     loss = F.relu(hardest_pos - hardest_neg + margin)
     return loss.mean()
 
+def apply_head_to_split( # load a cached split and run head over it, and save projected embeddings.
+    head: MLPHead,
+    cache_path: Path,
+    out_path: Path,
+    batch_size: int,
+    device: str,
+):
+    dataset = EmbeddingDataset(cache_path)
+    head.eval()
+    all_projected = []
+
+    with torch.inference_mode():
+        for backbone_vecs, _ in DataLoader(dataset, batch_size=batch_size):
+            backbone_vecs = backbone_vecs.to(device)
+            all_projected.append(head(backbone_vecs).cpu().float().numpy())
+
+    orig = np.load(cache_path, allow_pickle=True)
+    np.savez_compressed(
+        out_path,
+        embeddings=np.concatenate(all_projected),
+        labels=orig["labels"],
+        paths=orig["paths"],
+    )
+    print(f"Saved projected embeddings to {out_path}")
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, default=Path("config.yaml"))
@@ -131,6 +156,9 @@ def main():
                         help="cuda or cpu (default: cuda if available)")
     parser.add_argument("--loss", choices=["supcon", "triplet"], default="triplet",
                         help="Loss function to use (default: triplet)")
+    parser.add_argument("--apply-to", type=str, default=None,
+                        help="Skip training, load saved head and apply to this split"
+                             "e.g. --apply-to val")
     args = parser.parse_args()
 
     with open(args.config) as f:
@@ -147,13 +175,53 @@ def main():
     output_dim   = ft_cfg.get("output_dim", 256)
     save_dir     = Path(ft_cfg.get("save_dir", "results/finetuned"))
     save_dir.mkdir(parents=True, exist_ok=True)
+    suffix       = args.loss
 
     cache_dir = Path(cfg["data"]["cache_dir"])
 
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
     print(f"Extractor: {extractor_name}")
+    print(f"Loss: {args.loss}")
 
+    head_path = save_dir / f"{extractor_name}_mlp_head_{suffix}.pt"
+
+    # --apply-to: load saved head, apply to a val
+    if args.apply_to is not None:
+        split = args.apply_to
+        print(f"\nApply-to mode: applying {suffix} head to '{split}' split...")
+
+        if not head_path.exists():
+            raise FileNotFoundError(
+                f"No saved head at {head_path}.\n"
+                f"Train first: python scripts/finetune.py --loss {suffix}"
+            )
+
+        # load head architecture from saved checkpoint
+        ckpt = torch.load(head_path, map_location=device)
+        head = MLPHead(
+            input_dim=ckpt["input_dim"],
+            hidden_dim=ckpt["hidden_dim"],
+            output_dim=ckpt["output_dim"],
+        ).to(device)
+        head.load_state_dict(ckpt["state_dict"])
+        print(f"Loaded head from {head_path}")
+
+        # find the backbone cache for this split
+        backbone_cache = cache_dir / f"{extractor_name}_{split}.npz"
+        if not backbone_cache.exists():
+            raise FileNotFoundError(
+                f"No backbone cache at {backbone_cache}.\n"
+                f"Run: python scripts/run_embeddings.py --split {split}"
+            )
+
+        out_path = cache_dir / f"{extractor_name}_head_{suffix}_{split}.npz"
+        apply_head_to_split(head, backbone_cache, out_path, batch_size, device)
+        print(f"\nAdd '{extractor_name}_head_{suffix}_{split}' to config.yaml "
+              f"then run: python scripts/evaluate.py --split {split}")
+        return
+
+    # finetuning
     cache_path = cache_dir / f"{extractor_name}_gt.npz"
     if not cache_path.exists():
         raise FileNotFoundError(
@@ -210,8 +278,6 @@ def main():
         print(f"Epoch {epoch:>5}/{epochs}  loss: {avg_loss:.4f}  "
               f"lr: {scheduler.get_last_lr()[0]:.6f}")
 
-    suffix = f"{args.loss}"
-    head_path = save_dir / f"{extractor_name}_mlp_head_{suffix}.pt"
     torch.save({
         "state_dict": head.state_dict(),
         "input_dim": dataset.embedding_dim,
@@ -223,22 +289,10 @@ def main():
     print(f"\nHead weights saved to {head_path}")
 
     # apply head to all cached embeddings, save new cache
-    head.eval()
-    all_projected = []
-    with torch.inference_mode():
-        for backbone_vecs, _ in DataLoader(dataset, batch_size=batch_size):
-            backbone_vecs = backbone_vecs.to(device)
-            projected = head(backbone_vecs)
-            all_projected.append(projected.cpu().float().numpy())
-
-    finetuned_cache = cache_dir / f"{extractor_name}_head_{suffix}_gt.npz"
-    np.savez_compressed(
-        finetuned_cache,
-        embeddings=np.concatenate(all_projected),
-        labels=np.load(cache_path, allow_pickle=True)["labels"],
-        paths=np.load(cache_path, allow_pickle=True)["paths"],
-    )
-    print(f"Finetuned embeddings saved to {finetuned_cache}")
+    out_path = cache_dir / f"{extractor_name}_head_{suffix}_gt.npz"
+    apply_head_to_split(head, cache_path, out_path, batch_size, device)
+    print(f"\nEnable '{extractor_name}_head_{suffix}' in config.yaml then run:")
+    print(f"  python scripts/evaluate.py")
 
 if __name__ == "__main__":
     main()

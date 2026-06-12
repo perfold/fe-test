@@ -1,0 +1,21 @@
+{
+  "dinov3_convnext_base_head_supcon": {
+    "silhouette": 0.22225292026996613,
+    "davies_bouldin": 1.9453312511445784,
+    "knn_accuracy": 0.7823094221915895,
+    "per_class_knn": {
+      "awning-tricycle": 0.47305389221556887,
+      "bicycle": 0.7916666666666666,
+      "bus": 0.8495575221238938,
+      "car": 0.897,
+      "motor": 0.8610526315789474,
+      "pedestrian": 0.8835616438356164,
+      "person": 0.7551020408163265,
+      "tricycle": 0.6909722222222222,
+      "truck": 0.7910447761194029,
+      "van": 0.7399741267787839
+    },
+    "n_samples": 4759,
+    "n_classes": 10
+  }
+}

@@ -73,8 +73,8 @@ def embed_dataset(
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, default=Path("config.yaml"))
-    parser.add_argument("--split", choices=["gt", "yolo"], default="gt",
-                        help="Which chips to embed") # add --split yolo if you want to embed yolo chips
+    parser.add_argument("--split", choices=["gt", "val"], default="gt",
+                        help="Which chips to embed")
     parser.add_argument("--device", default=None,
                         help="cuda or cpu (default: cuda if available)") # add --device cuda if you have cuda
     parser.add_argument("--batch-size", type=int, default=32)

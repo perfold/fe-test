@@ -1,7 +1,7 @@
 data:
   gt_chips_dir: data/chips/gt # output of extract_gt_chips.py
+  val_chips_dir: data/chips/val
   cache_dir: data/cache
-  sample_dir: data/sample
 
 visdrone:
   train_root: /path/to/VisDrone2019-DET-train
@@ -31,22 +31,22 @@ classes:
 
 extractors: # Which extractors to run
   - name: osnet_x0_25
-    enabled: true
+    enabled: false
   - name: osnet_x1_0
-    enabled: true
+    enabled: false
   - name: resnet18
-    enabled: true
+    enabled: false
   - name: dinov3_convnext_tiny
-    enabled: true
+    enabled: false
   - name: dinov3_convnext_small
-    enabled: true
+    enabled: false
   - name: dinov3_convnext_base
-    enabled: true
+    enabled: false
   - name: dinov3_convnext_large
-    enabled: true
+    enabled: false
   - name: dinov3_convnext_base_head_triplet
-    enabled: true
-  - name: dinov3_convnext_base_head_triplet
+    enabled: false
+  - name: dinov3_convnext_base_head_supcon
     enabled: true
 
 eval:
