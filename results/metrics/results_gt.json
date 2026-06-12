@@ -1,6 +1,6 @@
 {
   "osnet_x0_25": {
-    "silhouette": -0.005444630514830351,
+    "silhouette": -0.003521681996062398,
     "davies_bouldin": 8.829612676568079,
     "knn_accuracy": 0.5137625198815083,
     "per_class_knn": {
@@ -19,7 +19,7 @@
     "n_classes": 10
   },
   "osnet_x1_0": {
-    "silhouette": 0.002441787626594305,
+    "silhouette": 0.0027081663720309734,
     "davies_bouldin": 7.888639858356096,
     "knn_accuracy": 0.5910118223528132,
     "per_class_knn": {
@@ -38,7 +38,7 @@
     "n_classes": 10
   },
   "resnet18": {
-    "silhouette": -0.003440628759562969,
+    "silhouette": -0.0026173030491918325,
     "davies_bouldin": 8.375798861052017,
     "knn_accuracy": 0.5535543550205837,
     "per_class_knn": {
@@ -57,7 +57,7 @@
     "n_classes": 10
   },
   "dinov3_convnext_tiny": {
-    "silhouette": 0.012119211256504059,
+    "silhouette": 0.012163006700575352,
     "davies_bouldin": 6.488883281974604,
     "knn_accuracy": 0.6230998076415556,
     "per_class_knn": {
@@ -76,7 +76,7 @@
     "n_classes": 10
   },
   "dinov3_convnext_small": {
-    "silhouette": 0.023066280409693718,
+    "silhouette": 0.02294311672449112,
     "davies_bouldin": 5.985026072375232,
     "knn_accuracy": 0.6565179734480427,
     "per_class_knn": {
@@ -95,7 +95,7 @@
     "n_classes": 10
   },
   "dinov3_convnext_base": {
-    "silhouette": 0.019141260534524918,
+    "silhouette": 0.02255593053996563,
     "davies_bouldin": 6.1306311487567,
     "knn_accuracy": 0.670226116434016,
     "per_class_knn": {
@@ -114,7 +114,7 @@
     "n_classes": 10
   },
   "dinov3_convnext_large": {
-    "silhouette": 0.01823875494301319,
+    "silhouette": 0.01840217411518097,
     "davies_bouldin": 6.019986534986696,
     "knn_accuracy": 0.6660292023545915,
     "per_class_knn": {
@@ -128,6 +128,25 @@
       "tricycle": 0.6849474912485414,
       "truck": 0.8605,
       "van": 0.8385
+    },
+    "n_samples": 18822,
+    "n_classes": 10
+  },
+  "dinov3_convnext_base_mlp_head": {
+    "silhouette": 0.16588442027568817,
+    "davies_bouldin": 3.4967075430512216,
+    "knn_accuracy": 0.8838589249096425,
+    "per_class_knn": {
+      "awning-tricycle": 0.720030935808198,
+      "bicycle": 0.9780835881753313,
+      "bus": 1.0,
+      "car": 0.9965,
+      "motor": 0.921,
+      "pedestrian": 0.991,
+      "person": 0.8888289260658392,
+      "tricycle": 0.7736289381563594,
+      "truck": 0.9935,
+      "van": 0.9505
     },
     "n_samples": 18822,
     "n_classes": 10

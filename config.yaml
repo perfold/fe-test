@@ -1,12 +1,10 @@
 data:
   gt_chips_dir: data/chips/gt # output of extract_gt_chips.py
-  yolo_chips_dir: data/chips/yolo # output of extract_yolo_chips.py
   cache_dir: data/cache
   sample_dir: data/sample
 
 visdrone:
   train_root: /path/to/VisDrone2019-DET-train
-  val_root: /path/to/VisDrone2019-DET-val
 
 chips:
   min_size: 32 # skip chips smaller than this (px)
@@ -45,6 +43,8 @@ extractors: # Which extractors to run
   - name: dinov3_convnext_base
     enabled: true
   - name: dinov3_convnext_large
+    enabled: true
+  - name: dinov3_convnext_base_mlp_head
     enabled: true
 
 eval:
