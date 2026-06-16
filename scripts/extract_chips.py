@@ -1,7 +1,5 @@
 """
-extracts ground truth target chips from VisDrone-train annotations.
-
-run python scripts/extract_gt_chips.py 
+extracts target chips from VisDrone annotations.
 """
 
 import argparse
@@ -40,10 +38,10 @@ def extract_chips(
     visdrone_root: Path,
     out_dir: Path,
     visdrone_classes: dict,
-    min_size: int = 32,
-    max_per_class: int = 2000,
-    max_occlusion: int = 1,
-    max_truncation: int = 1,
+    min_size: int | None = 32,        
+    max_per_class: int | None = 2000,
+    max_occlusion: int | None = 1,  
+    max_truncation: int | None = 1,  
 ):
     images_dir = visdrone_root / "images"
     annotations_dir = visdrone_root / "annotations"
@@ -86,17 +84,21 @@ def extract_chips(
 
             class_name = visdrone_classes[cat]
 
-            if box["occlusion"] > max_occlusion or box["truncation"] > max_truncation: # skip the occluded or truncated images
-                skipped_occlusion += 1
-                continue
+            # filters below only apply if the cap is set (gt). for val/test theyre None so we extract everything and keep the real blind distribution
+            if max_occlusion is not None and max_truncation is not None:
+                if box["occlusion"] > max_occlusion or box["truncation"] > max_truncation: # skip the occluded or truncated images
+                    skipped_occlusion += 1
+                    continue
 
-            if box["w"] < min_size or box["h"] < min_size: # don't get chips if bbox too small
-                skipped_size += 1
-                continue
+            if min_size is not None:
+                if box["w"] < min_size or box["h"] < min_size: # don't get chips if bbox too small
+                    skipped_size += 1
+                    continue
 
-            if counts[class_name] >= max_per_class: # don't extract if we already have 2000, prevent class imbalance
-                skipped_cap += 1
-                continue
+            if max_per_class is not None:
+                if counts[class_name] >= max_per_class: # don't extract if we already have 2000, prevent class imbalance
+                    skipped_cap += 1
+                    continue
 
             # crop 
             x1 = max(0, box["x"])
@@ -126,32 +128,57 @@ def extract_chips(
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--split", choices=["gt", "val", "test"], default="gt",
+                    help="Which split to extract. gt is filtered, "
+                         "val/test are unfiltered")
     parser.add_argument("--visdrone-root", type=Path, default=None,
-                    help="Override visdrone.train_root from config.yaml")
+                    help="Override visdrone.{split}_root from config.yaml")
     parser.add_argument("--out", type=Path, default=None,
-                    help="Override data.gt_chips_dir from config.yaml")
+                    help="Override data.{split}_chips_dir from config.yaml")
     parser.add_argument("--config", type=Path, default=Path("config.yaml"))
     args = parser.parse_args()
 
     with open(args.config) as f:
         cfg = yaml.safe_load(f)
 
-    visdrone_root = args.visdrone_root or Path(cfg["visdrone"]["train_root"])
-    out_dir = args.out or Path(cfg["data"]["gt_chips_dir"])
+    # resolve visdrone root for this split (gt maps to train_root, the others to {split}_root)
+    root_key = "train_root" if args.split == "gt" else f"{args.split}_root"
+    if args.visdrone_root is not None:
+        visdrone_root = args.visdrone_root
+    else:
+        if root_key not in cfg["visdrone"]:
+            raise ValueError(
+                f"No 'visdrone.{root_key}' in config.yaml for split '{args.split}'.\n"
+                f"Add it, or pass --visdrone-root."
+            )
+        visdrone_root = Path(cfg["visdrone"][root_key])
+
+    out_dir = args.out or Path(cfg["data"][f"{args.split}_chips_dir"])
     chip_cfg = cfg.get("chips", {})
 
     visdrone_classes = {int(k): v for k, v in cfg.get("classes", {}).items()}
     if not visdrone_classes:
         raise ValueError("No 'classes' mapping found in config.yaml")
 
+    # only the gt/train set gets filtered. val and test stay unfiltered so the eval
+    # reflects real blind performance (incl. occluded/truncated/rare-class chips)
+    if args.split == "gt":
+        min_size       = chip_cfg.get("min_size", 32)
+        max_per_class  = chip_cfg.get("max_per_class", 2000)
+        max_occlusion  = chip_cfg.get("max_occlusion", 1)
+        max_truncation = chip_cfg.get("max_truncation", 1)
+    else:
+        min_size = max_per_class = max_occlusion = max_truncation = None
+        print(f"Split '{args.split}': extracting unfiltered (no caps) for blind eval.")
+
     extract_chips(
         visdrone_root=visdrone_root,
         out_dir=out_dir,
         visdrone_classes=visdrone_classes,
-        min_size=chip_cfg.get("min_size", 32),
-        max_per_class=chip_cfg.get("max_per_class", 2000),
-        max_occlusion=chip_cfg.get("max_occlusion", 1),
-        max_truncation=chip_cfg.get("max_truncation", 1),
+        min_size=min_size,
+        max_per_class=max_per_class,
+        max_occlusion=max_occlusion,
+        max_truncation=max_truncation,
     )
 
 

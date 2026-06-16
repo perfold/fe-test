@@ -20,35 +20,37 @@ cv-annotator currently uses OSNet for outlier detection, but OSNet is a person r
 
 ## Results
 
-Benchmarked on 18,822 GT chips from VisDrone-train (10 classes, 2,000 chips per class cap).
+DINOv3 ConvNeXt-Base was selected as the backbone (outperformed OSNet
+and ResNet on cluster separation; chosen over the other DINOv3 variants for the
+best quality/compute tradeoff). A projection head (MLP) was then trained on the
+frozen Base embeddings with triplet and supcon losses.
 
-### Extractor Leaderboard
+All numbers below are held-out: kNN is fit on the GT/train embeddings and used to
+predict val/test, so they reflect generalisation to unseen chips. Best head
+selected by val F1.
 
-| Model                  | Params | Silhouette | DB Index | kNN Acc |
-| ---------------------- | ------ | ---------- | -------- | ------- |
-| DINOv3 ConvNeXt-Base   | 89M    | 0.0226     | 6.13     | 0.670   |
-| DINOv3 ConvNeXt-Large  | 198M   | 0.0184     | 6.02     | 0.666   |
-| DINOv3 ConvNeXt-Small  | 50M    | 0.0229     | 5.99     | 0.657   |
-| DINOv3 ConvNeXt-Tiny   | 29M    | 0.0122     | 6.49     | 0.623   |
-| OSNet x1_0             | 2.2M   | 0.0027     | 7.89     | 0.591   |
-| ResNet18 (ImageNet)    | 11M    | -0.0026    | 8.38     | 0.554   |
-| OSNet x0_25 (deployed) | 0.2M   | -0.0035    | 8.83     | 0.514   |
+Val (38,753 chips):
+| Model | F1 (macro) ↑ | Silhouette ↑ | DB Index ↓ | kNN Acc ↑ |
+| ------------------------- | ------------ | ------------ | ---------- | --------- |
+| Base + MLP head (supcon) | **0.374** | -0.010 | **4.98** | **0.485** |
+| Base + MLP head (triplet) | 0.358 | **0.001** | 9.77 | 0.483 |
+| Base (frozen, no head) | 0.336 | -0.017 | 11.38 | 0.439 |
 
-DINOv3 ConvNeXt-Base selected for finetuning. best kNN accuracy, strong silhouette, half the size and processing time of Large.
+Test (75,098 chips):
 
-### After Finetuning (frozen Base + MLP head, triplet loss)
+| Model                     | F1 (macro) ↑ | Silhouette ↑ | DB Index ↓ | kNN Acc ↑ |
+| ------------------------- | ------------ | ------------ | ---------- | --------- |
+| Base + MLP head (supcon)  | **0.311**    | -0.047       | **6.67**   | **0.437** |
+| Base + MLP head (triplet) | 0.299        | -0.017       | 10.81      | 0.417     |
+| Base (frozen, no head)    | 0.278        | -0.033       | 12.99      | 0.356     |
 
-| Model                                          | Silhouette ↑ | DB Index ↓ | kNN Acc ↑ |
-| ---------------------------------------------- | ------------ | ---------- | --------- |
-| DINOv3 ConvNeXt-Base + MLP head (supcon loss)  | **0.804**    | **0.274**  | **0.999** |
-| DINOv3 ConvNeXt-Base + MLP head (triplet loss) | 0.166        | 3.50       | 0.884     |
-| DINOv3 ConvNeXt-Base (frozen)                  | 0.023        | 6.13       | 0.670     |
+---
 
-### Visual comparison
+### Visual comparison (val embeddings, UMAP)
 
-| OSNet x0_25 (deployed)                     | DINOv3 ConvNeXt-Base                                | DINOv3 ConvNeXt-Base + MLP Head (triplet loss)                   | DINOv3 ConvNeXt-Base + MLP Head (supcon loss)                   |
-| ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- |
-| ![](results/plots/umap_osnet_x0_25_gt.png) | ![](results/plots/umap_dinov3_convnext_base_gt.png) | ![](results/plots/umap_dinov3_convnext_base_head_triplet_gt.png) | ![](results/plots/umap_dinov3_convnext_base_head_supcon_gt.png) |
+| Base (frozen)                                        | + MLP head (triplet)                                              | + MLP head (supcon)                                              |
+| ---------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| ![](results/plots/umap_dinov3_convnext_base_val.png) | ![](results/plots/umap_dinov3_convnext_base_head_triplet_val.png) | ![](results/plots/umap_dinov3_convnext_base_head_supcon_val.png) |
 
 ---
 

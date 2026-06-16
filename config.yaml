@@ -1,12 +1,15 @@
 data:
   gt_chips_dir: data/chips/gt # output of extract_gt_chips.py
   val_chips_dir: data/chips/val
+  test_chips_dir: data/chips/test
   cache_dir: data/cache
 
 visdrone:
   train_root: /path/to/VisDrone2019-DET-train
+  val_root: /home/perfold/Downloads/VisDrone2019-DET-val
+  test_root: /home/perfold/Downloads/VisDrone2019-DET-test-dev
 
-chips:
+chips: # these filters only apply to the gt/train split, val & test are extracted unfiltered
   min_size: 32 # skip chips smaller than this (px)
   max_per_class: 2000 # cap per class to handle imbalance
   image_size: 224 # resize to this before embedding
@@ -41,11 +44,11 @@ extractors: # Which extractors to run
   - name: dinov3_convnext_small
     enabled: false
   - name: dinov3_convnext_base
-    enabled: false
+    enabled: true
   - name: dinov3_convnext_large
     enabled: false
   - name: dinov3_convnext_base_head_triplet
-    enabled: false
+    enabled: true
   - name: dinov3_convnext_base_head_supcon
     enabled: true
 

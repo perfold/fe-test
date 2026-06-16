@@ -5,6 +5,7 @@ finetunes a small classifier head added to DINOv3_ConvNeXt_base (backbone frozen
 import argparse
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn as nn
@@ -12,9 +13,17 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 from tqdm import tqdm
 import yaml
-
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from evaluate import compute_metrics
+import hashlib
+
+def head_stamp(state_dict) -> str: # let cache record which mlp head projected them
+    h = hashlib.md5()
+    for k in sorted(state_dict.keys()):
+        h.update(k.encode())
+        h.update(state_dict[k].detach().cpu().numpy().tobytes())
+    return h.hexdigest()[:12]
 
 class MLPHead(nn.Module):
     def __init__(self, input_dim: int, hidden_dim: int = 512, output_dim: int = 256):
@@ -31,7 +40,7 @@ class MLPHead(nn.Module):
         return F.normalize(out, dim=-1)
 
 class EmbeddingDataset(Dataset): # loads cached embeddings that dinov3 base extracted
-    def __init__(self, cache_path: Path):
+    def __init__(self, cache_path: Path, verbose: bool = True):
         data = np.load(cache_path, allow_pickle=True)
         self.embeddings = torch.from_numpy(data["embeddings"].astype(np.float32))
         raw_labels = data["labels"].astype(str)
@@ -43,9 +52,10 @@ class EmbeddingDataset(Dataset): # loads cached embeddings that dinov3 base extr
             [self.class_to_idx[l] for l in raw_labels], dtype=torch.long
         )
 
-        print(f"Loaded {len(self.embeddings)} embeddings,"
-              f"{len(self.classes)} classes, dim={self.embeddings.shape[1]}")
-        print(f"Classes: {self.classes}")
+        if verbose: # quiet during per-epoch val eval so it doesnt spam the loss line
+            print(f"Loaded {len(self.embeddings)} embeddings,"
+                  f"{len(self.classes)} classes, dim={self.embeddings.shape[1]}")
+            print(f"Classes: {self.classes}")
 
     def __len__(self):
         return len(self.embeddings)
@@ -144,8 +154,39 @@ def apply_head_to_split( # load a cached split and run head over it, and save pr
         embeddings=np.concatenate(all_projected),
         labels=orig["labels"],
         paths=orig["paths"],
+        head_stamp=head_stamp(head.state_dict()), # save which head projected the embeddings
     )
     print(f"Saved projected embeddings to {out_path}")
+
+
+def evaluate_val(
+    head: MLPHead,
+    train_cache_path: Path,
+    val_cache_path: Path,
+    batch_size: int,
+    device: str,
+    knn_k: int = 5,
+) -> dict:
+
+    def project(cache_path: Path) -> tuple[np.ndarray, np.ndarray]:
+        dataset = EmbeddingDataset(cache_path, verbose=False)
+        head.eval()
+        all_projected = []
+        with torch.inference_mode():
+            for backbone_vecs, _ in DataLoader(dataset, batch_size=batch_size):
+                backbone_vecs = backbone_vecs.to(device)
+                all_projected.append(head(backbone_vecs).cpu().float().numpy())
+        raw_labels = np.load(cache_path, allow_pickle=True)["labels"].astype(str)
+        return np.concatenate(all_projected), raw_labels
+
+    # proj train and val embeds thru mlp head
+    train_emb, train_lbl = project(train_cache_path)
+    val_emb, val_lbl = project(val_cache_path)
+
+    return compute_metrics(val_emb, val_lbl,
+                           train_embeddings=train_emb, train_labels=train_lbl,
+                           knn_k=knn_k) # fit knn on train, pred using val. get f1
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -173,6 +214,7 @@ def main():
     temperature   = ft_cfg.get("temperature", 0.2)
     hidden_dim   = ft_cfg.get("hidden_dim", 512)
     output_dim   = ft_cfg.get("output_dim", 256)
+    knn_k        = ft_cfg.get("knn_k", 5)
     save_dir     = Path(ft_cfg.get("save_dir", "results/finetuned"))
     save_dir.mkdir(parents=True, exist_ok=True)
     suffix       = args.loss
@@ -249,6 +291,22 @@ def main():
 
     print(f"\nTraining for {epochs} epochs on {len(dataset)} embeddings...")
 
+    # per epoch val eval: check for val cache once upfront
+    val_cache = cache_dir / f"{extractor_name}_val.npz"
+    run_val_eval = val_cache.exists()
+    if not run_val_eval:
+        print(f"[warn] No val cache at {val_cache}, skipping per-epoch val eval.\n"
+              f"Run: python scripts/run_embeddings.py --split val")
+
+    # best checkpoint tracking on val F1, falls back to last epoch if no val cache
+    best_val_f1    = -1.0
+    best_epoch     = None
+    best_state     = None
+
+    # history for training curves
+    history: dict[str, list[float]] = {"train_loss": [], "val_f1": [], "val_acc": [],
+                                        "val_silhouette": [], "val_db": []}
+
     for epoch in range(1, epochs + 1):
         head.train()
         epoch_loss = 0.0
@@ -278,6 +336,84 @@ def main():
         print(f"Epoch {epoch:>5}/{epochs}  loss: {avg_loss:.4f}  "
               f"lr: {scheduler.get_last_lr()[0]:.6f}")
 
+        history["train_loss"].append(avg_loss)
+
+        # per-epoch val evaluation: project train and val through head, fit kNN on train, score on val, same logic as eval scipt
+        if run_val_eval:
+            val_metrics = evaluate_val(head, cache_path, val_cache,
+                                       batch_size, device, knn_k=knn_k)
+            val_f1 = val_metrics["f1_macro"]
+            val_sil = val_metrics["silhouette"]
+            val_db = val_metrics["davies_bouldin"]
+            val_acc = val_metrics["knn_accuracy"]
+            history["val_f1"].append(val_f1)
+            history["val_acc"].append(val_acc)
+            history["val_silhouette"].append(val_sil)
+            history["val_db"].append(val_db)
+
+            metric_msg = f"val F1: {val_f1:.4f} sil: {val_sil:.4f} db: {val_db:.4f} acc: {val_acc:.4f}"
+
+            # checkpoint best model by val F1
+            if val_f1 > best_val_f1:
+                best_val_f1 = val_f1
+                best_epoch  = epoch
+                best_state  = {k: v.detach().cpu().clone()
+                               for k, v in head.state_dict().items()}
+                metric_msg += " ✓ best"
+            print(metric_msg)
+
+    # plot curves
+    epochs_axis = list(range(1, len(history["train_loss"]) + 1))
+    n_plots = 5 if run_val_eval else 1
+    fig, axes = plt.subplots(1, n_plots, figsize=(5 * n_plots, 4))
+    if n_plots == 1:
+        axes = [axes]
+
+    axes[0].plot(epochs_axis, history["train_loss"], label="train loss")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Loss")
+    axes[0].set_title(f"Training loss: {extractor_name} ({suffix})")
+    axes[0].legend()
+
+    if run_val_eval:
+        # val F1
+        best_ep = int(np.argmax(history["val_f1"])) + 1
+        axes[1].plot(epochs_axis, history["val_f1"], color="tab:blue", label="val F1")
+        axes[1].axvline(best_ep, color="tab:red", linestyle="--", alpha=0.6,
+                        label=f"best (ep {best_ep})")
+        axes[1].set_xlabel("Epoch")
+        axes[1].set_ylabel("F1 (macro)")
+        axes[1].set_title("Val F1 (primary)")
+        axes[1].legend()
+
+        # val knn acc
+        axes[2].plot(epochs_axis, history["val_acc"], color="tab:purple")
+        axes[2].set_xlabel("Epoch")
+        axes[2].set_ylabel("kNN accuracy")
+        axes[2].set_title("Val kNN accuracy")
+
+        # silhouette (higher = better)
+        axes[3].plot(epochs_axis, history["val_silhouette"], color="tab:orange")
+        axes[3].set_xlabel("Epoch")
+        axes[3].set_ylabel("Silhouette")
+        axes[3].set_title("Val silhouette")
+
+        # dbi (lower = better)
+        axes[4].plot(epochs_axis, history["val_db"], color="tab:green")
+        axes[4].set_xlabel("Epoch")
+        axes[4].set_ylabel("DB index")
+        axes[4].set_title("Val Davies-Bouldin")
+
+    fig.tight_layout()
+    curves_path = save_dir / f"{extractor_name}_{suffix}_curves.png"
+    fig.savefig(curves_path, dpi=150)
+    plt.close(fig)
+    print(f"\nTraining curves saved to {curves_path}")
+
+    if best_state is not None: # load best weights back into the head before saving
+        head.load_state_dict(best_state)
+        print(f"Restored best head (epoch {best_epoch}, val F1={best_val_f1:.4f})")
+
     torch.save({
         "state_dict": head.state_dict(),
         "input_dim": dataset.embedding_dim,
@@ -292,7 +428,7 @@ def main():
     out_path = cache_dir / f"{extractor_name}_head_{suffix}_gt.npz"
     apply_head_to_split(head, cache_path, out_path, batch_size, device)
     print(f"\nEnable '{extractor_name}_head_{suffix}' in config.yaml then run:")
-    print(f"  python scripts/evaluate.py")
+    print(f"python scripts/evaluate.py")
 
 if __name__ == "__main__":
     main()
