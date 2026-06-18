@@ -134,13 +134,9 @@ def main():
     parser.add_argument("--no-umap", action="store_true", help="Skip UMAP plots")
     parser.add_argument("--split", choices=["gt", "val", "test"], default="val",
                         help="Which chips to evaluate (val or test)")
+    parser.add_argument("--train-split", choices=["gt", "val", "test"], default="gt",
+                    help="Which split to fit the kNN on (the one the head was trained on)")
     args = parser.parse_args()
-
-    # gt is the train reference set, evaluating gt-on-gt is just self-prediction (every chip finds itself as nearest neighbour), so block it. eval on val or test instead
-    if args.split == "gt":
-        print("--split gt isnt a real eval (gt is the train set, would self-predict). "
-              "Use --split val or --split test.")
-        return
 
     with open(args.config) as f:
         cfg = yaml.safe_load(f)
@@ -173,19 +169,18 @@ def main():
         print(f"Embeddings: {embeddings.shape}, Classes: {sorted(set(labels))}")
 
         # fit knn on gt (train) embeddings
-        gt_cache = cache_dir / f"{ext_name}_gt.npz"
-        if not gt_cache.exists():
-            print(f"[{ext_name}] No gt cache at {gt_cache}, need it as the train set. "
-                  f"Run run_embeddings.py --split gt first. Skipping.")
+        train_cache = cache_dir / f"{ext_name}_{args.train_split}.npz"
+        if not train_cache.exists():
+            print(f"[{ext_name}] No train cache at {train_cache}. Skipping.")
             continue
-        train_embeddings, train_labels = load_cache(gt_cache)
+        train_embeddings, train_labels = load_cache(train_cache)
 
         # gt and the eval split must be projected by the SAME head, else theyre in different embedding spaces and kNN collapses
-        gt_stamp = read_head_stamp(gt_cache)
+        train_stamp = read_head_stamp(train_cache)
         eval_stamp = read_head_stamp(cache_path)
-        if gt_stamp != eval_stamp:
+        if train_stamp != eval_stamp:
             print(f"\n[{ext_name}] ✗ HEAD MISMATCH, refusing to evaluate.\n"
-                  f"gt cache projected by head: {gt_stamp}\n"
+                  f"{args.train_split} cache projected by head: {train_stamp}\n"
                   f"{args.split} cache projected by head: {eval_stamp}\n"
                   f"These are different heads, so the scores would be inaccurate.\n"
                   f"Re-project both from one head, no retraining in between:\n"

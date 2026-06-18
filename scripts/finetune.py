@@ -200,6 +200,12 @@ def main():
     parser.add_argument("--apply-to", type=str, default=None,
                         help="Skip training, load saved head and apply to this split"
                              "e.g. --apply-to val")
+    parser.add_argument("--train-split", choices=["gt", "val", "test"], default="gt",
+                        help="Which split to TRAIN the head on (default: gt).")
+    parser.add_argument("--head-tag", type=str, default=None,
+                        help="Which head file to load/save. Defaults to the train split "
+                             "when training. For --apply-to, set this to load a specific "
+                             "head, e.g. --apply-to gt --head-tag val loads the val-trained head.")
     args = parser.parse_args()
 
     with open(args.config) as f:
@@ -226,7 +232,10 @@ def main():
     print(f"Extractor: {extractor_name}")
     print(f"Loss: {args.loss}")
 
-    head_path = save_dir / f"{extractor_name}_mlp_head_{suffix}.pt"
+    # tag head file by train split so a --train-split val run doesnt overwrite the gt trained head
+    head_tag = args.head_tag or args.train_split
+    head_suffix = suffix if head_tag == "gt" else f"{suffix}_trainedon_{head_tag}"
+    head_path = save_dir / f"{extractor_name}_mlp_head_{head_suffix}.pt"
 
     # --apply-to: load saved head, apply to a val
     if args.apply_to is not None:
@@ -257,19 +266,22 @@ def main():
                 f"Run: python scripts/run_embeddings.py --split {split}"
             )
 
-        out_path = cache_dir / f"{extractor_name}_head_{suffix}_{split}.npz"
+        out_path = cache_dir / f"{extractor_name}_head_{head_suffix}_{split}.npz"
         apply_head_to_split(head, backbone_cache, out_path, batch_size, device)
-        print(f"\nAdd '{extractor_name}_head_{suffix}_{split}' to config.yaml "
+        print(f"\nAdd '{extractor_name}_head_{head_suffix}' to config.yaml "
               f"then run: python scripts/evaluate.py --split {split}")
         return
 
-    # finetuning
-    cache_path = cache_dir / f"{extractor_name}_gt.npz"
+    # finetuning, train on --train-split (gt by default)
+    train_split = args.train_split
+    cache_path = cache_dir / f"{extractor_name}_{train_split}.npz"
     if not cache_path.exists():
         raise FileNotFoundError(
             f"No cached embeddings at {cache_path}.\n"
-            f"Run: python scripts/run_embeddings.py first."
+            f"Run: python scripts/run_embeddings.py --split {train_split} first."
         )
+    if train_split != "gt":
+        print(f"[swap] Training head on '{train_split}' split instead of gt.")
 
     dataset = EmbeddingDataset(cache_path)
     sampler = make_balanced_sampler(dataset)
@@ -291,12 +303,14 @@ def main():
 
     print(f"\nTraining for {epochs} epochs on {len(dataset)} embeddings...")
 
-    # per epoch val eval: check for val cache once upfront
-    val_cache = cache_dir / f"{extractor_name}_val.npz"
+    # per epoch eval: validate on a DIFFERENT split than we train on.
+    # normally train=gt so we validate on val, but if training on val, validate on gt instead
+    eval_split = "val" if train_split != "val" else "gt"
+    val_cache = cache_dir / f"{extractor_name}_{eval_split}.npz"
     run_val_eval = val_cache.exists()
     if not run_val_eval:
-        print(f"[warn] No val cache at {val_cache}, skipping per-epoch val eval.\n"
-              f"Run: python scripts/run_embeddings.py --split val")
+        print(f"[warn] No {eval_split} cache at {val_cache}, skipping per-epoch eval.\n"
+              f"Run: python scripts/run_embeddings.py --split {eval_split}")
 
     # best checkpoint tracking on val F1, falls back to last epoch if no val cache
     best_val_f1    = -1.0
@@ -405,7 +419,7 @@ def main():
         axes[4].set_title("Val Davies-Bouldin")
 
     fig.tight_layout()
-    curves_path = save_dir / f"{extractor_name}_{suffix}_curves.png"
+    curves_path = save_dir / f"{extractor_name}_{head_suffix}_curves.png"
     fig.savefig(curves_path, dpi=150)
     plt.close(fig)
     print(f"\nTraining curves saved to {curves_path}")
@@ -424,11 +438,12 @@ def main():
     }, head_path)
     print(f"\nHead weights saved to {head_path}")
 
-    # apply head to all cached embeddings, save new cache
-    out_path = cache_dir / f"{extractor_name}_head_{suffix}_gt.npz"
+    # apply head to the training split's cache, save projected cache.
+    out_path = cache_dir / f"{extractor_name}_head_{head_suffix}_{train_split}.npz"
     apply_head_to_split(head, cache_path, out_path, batch_size, device)
-    print(f"\nEnable '{extractor_name}_head_{suffix}' in config.yaml then run:")
-    print(f"python scripts/evaluate.py")
+    print(f"\nProjected {train_split} (trained on {train_split}) saved.")
+    print(f"To project other splits from this head: "
+          f"python scripts/finetune.py --apply-to <split> --loss {suffix}")
 
 if __name__ == "__main__":
     main()
