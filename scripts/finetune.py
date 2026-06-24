@@ -108,12 +108,7 @@ def supcon_loss(
     loss = -(torch.where(same_class, log_probs, torch.zeros_like(log_probs))).sum(dim=1) / n_positives
     return loss.mean()
 
-def batch_hard_triplet_loss( # triplet loss, pulls chips of the same classes together
-    embeddings: torch.Tensor,
-    labels: torch.Tensor,
-    margin: float = 0.3,
-) -> torch.Tensor:
-
+def batch_semi_hard_triplet_loss(embeddings: torch.Tensor, labels: torch.Tensor, margin: float = 0.5) -> torch.Tensor:
     dist = torch.cdist(embeddings, embeddings, p=2)
 
     labels_col = labels.unsqueeze(1)
@@ -121,16 +116,28 @@ def batch_hard_triplet_loss( # triplet loss, pulls chips of the same classes tog
     diff_class = ~same_class
     eye = torch.eye(len(embeddings), dtype=torch.bool, device=embeddings.device)
 
+    # get hardest pos
     pos_dist = dist.clone()
     pos_dist[~same_class | eye] = 0.0
-    hardest_pos, _ = pos_dist.max(dim=1) # chip with same class that's furthest away
+    hardest_pos, _ = pos_dist.max(dim=1)
+    hardest_pos_resizable = hardest_pos.unsqueeze(1)
 
-    neg_dist = dist.clone()
-    neg_dist[~diff_class] = float("inf")
-    hardest_neg, _ = neg_dist.min(dim=1) # chip with diff class thats closest 
+    # semi hard mask: d(a,p) < d(a,n) < d(a,p) + margin
+    semi_hard_mask = diff_class & (dist > hardest_pos_resizable) & (dist < hardest_pos_resizable + margin)
 
-    loss = F.relu(hardest_pos - hardest_neg + margin)
-    return loss.mean()
+    # calc loss
+    if semi_hard_mask.sum() > 0: # for each anchor, pick the easiest negative that satisfies the semi-hard constraint
+        masked_neg_dist = dist.clone()
+        masked_neg_dist[~semi_hard_mask] = float("inf")
+        chosen_neg, _ = masked_neg_dist.min(dim=1)
+        
+        loss = F.relu(hardest_pos - chosen_neg + margin)
+        return loss.mean(), semi_hard_mask.sum().item()
+    else: # fallback to batch hard if no semihard triplets exist in the batch
+        neg_dist = dist.clone()
+        neg_dist[~diff_class] = float("inf")
+        hardest_neg, _ = neg_dist.min(dim=1)
+        return F.relu(hardest_pos - hardest_neg + margin).mean(), 0
 
 def apply_head_to_split( # load a cached split and run head over it, and save projected embeddings.
     head: MLPHead,
@@ -325,6 +332,7 @@ def main():
         head.train()
         epoch_loss = 0.0
         n_batches = 0
+        total_active_triplets = 0
 
         for backbone_vecs, labels in tqdm(loader, desc=f"Epoch {epoch}/{epochs}",
                                           leave=False):
@@ -335,21 +343,24 @@ def main():
             projected = head(backbone_vecs)  
 
             if args.loss == "triplet":
-                loss = batch_hard_triplet_loss(projected, labels, margin=margin)
+                loss, active_triplets = batch_semi_hard_triplet_loss(projected, labels, margin=margin)
             else:
                 loss = supcon_loss(projected, labels, temperature=temperature) 
+                active_triplets=0 # here jic, so it doesnt crash
 
             loss.backward()
             optimizer.step()
 
             epoch_loss += loss.item()
+            total_active_triplets += active_triplets
             n_batches += 1
 
         scheduler.step()
         avg_loss = epoch_loss / max(n_batches, 1)
+        triplet_msg = f" | Active Triplets: {total_active_triplets}" if args.loss == "triplet" else ""
         print(f"Epoch {epoch:>5}/{epochs}  loss: {avg_loss:.4f}  "
-              f"lr: {scheduler.get_last_lr()[0]:.6f}")
-
+              f"lr: {scheduler.get_last_lr()[0]:.6f}{triplet_msg}")
+        
         history["train_loss"].append(avg_loss)
 
         # per-epoch val evaluation: project train and val through head, fit kNN on train, score on val, same logic as eval scipt

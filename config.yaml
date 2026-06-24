@@ -15,8 +15,8 @@ chips: # these filters only apply to the gt/train split, val & test are extracte
   image_size: 224 # resize to this before embedding
 
   # occlusion/truncation filter (VisDrone flags: 0=none, 1=partial, 2=heavy)
-  max_occlusion: 1 # skip heavily occluded boxes (occlusion == 2)
-  max_truncation: 1 # skip heavily truncated boxes
+  max_occlusion: 2
+  max_truncation: 2
 
 # VisDrone class mapping
 # 0=ignored, 11=others, both excluded
@@ -48,9 +48,9 @@ extractors: # Which extractors to run
   - name: dinov3_convnext_large
     enabled: false
   - name: dinov3_convnext_base_head_triplet
-    enabled: true
-  - name: dinov3_convnext_base_head_supcon
     enabled: false
+  - name: dinov3_convnext_base_head_supcon
+    enabled: true
   - name: dinov3_convnext_base_head_triplet_trainedon_val
     enabled: false
 
