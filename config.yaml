@@ -1,5 +1,6 @@
 data:
   gt_chips_dir: data/chips/gt # output of extract_gt_chips.py
+  gt_unfiltered_chips_dir: data/chips/gt_unfiltered
   val_chips_dir: data/chips/val
   test_chips_dir: data/chips/test
   cache_dir: data/cache
@@ -31,6 +32,17 @@ classes:
   8: awning-tricycle
   9: bus
   10: motor
+
+# hard-merge groupings for the separability analysis (and downstream eval).
+# maps fine class -> coarse group. every class in `classes` above must
+# appear exactly once across the groups. set enabled: false to run ungrouped.
+class_groups:
+  enabled: true
+  groups:
+    human: [pedestrian, person]
+    small-vehicle: [car, van]
+    large-vehicle: [truck, bus]
+    2-3-wheeler: [bicycle, tricycle, motor, awning-tricycle]
 
 extractors: # Which extractors to run
   - name: osnet_x0_25
