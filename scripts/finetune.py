@@ -15,7 +15,7 @@ from tqdm import tqdm
 import yaml
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from evaluate import compute_metrics
+from evaluate import compute_metrics, cache_name, build_group_map
 import hashlib
 
 def head_stamp(state_dict) -> str: # let cache record which mlp head projected them
@@ -156,12 +156,15 @@ def apply_head_to_split( # load a cached split and run head over it, and save pr
             all_projected.append(head(backbone_vecs).cpu().float().numpy())
 
     orig = np.load(cache_path, allow_pickle=True)
+    extra = {}
+    if "paths" in orig.files: 
+        extra["paths"] = orig["paths"]
     np.savez_compressed(
         out_path,
         embeddings=np.concatenate(all_projected),
         labels=orig["labels"],
-        paths=orig["paths"],
         head_stamp=head_stamp(head.state_dict()), # save which head projected the embeddings
+        **extra,
     )
     print(f"Saved projected embeddings to {out_path}")
 
@@ -234,10 +237,18 @@ def main():
 
     cache_dir = Path(cfg["data"]["cache_dir"])
 
+    group_map = build_group_map(cfg)
+    grouped = group_map is not None
+
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
     print(f"Extractor: {extractor_name}")
     print(f"Loss: {args.loss}")
+    if grouped:
+        n_groups = len(set(group_map.values()))
+        print(f"Labels: {n_groups} groups -> {sorted(set(group_map.values()))}")
+    else:
+        print(f"Labels: ungrouped fine classes")
 
     # tag head file by train split so a --train-split val run doesnt overwrite the gt trained head
     head_tag = args.head_tag or args.train_split
@@ -266,14 +277,14 @@ def main():
         print(f"Loaded head from {head_path}")
 
         # find the backbone cache for this split
-        backbone_cache = cache_dir / f"{extractor_name}_{split}.npz"
+        backbone_cache = cache_dir / cache_name(extractor_name, split, grouped)
         if not backbone_cache.exists():
             raise FileNotFoundError(
                 f"No backbone cache at {backbone_cache}.\n"
                 f"Run: python scripts/run_embeddings.py --split {split}"
             )
 
-        out_path = cache_dir / f"{extractor_name}_head_{head_suffix}_{split}.npz"
+        out_path = cache_dir / cache_name(f"{extractor_name}_head_{head_suffix}", split, grouped)
         apply_head_to_split(head, backbone_cache, out_path, batch_size, device)
         print(f"\nAdd '{extractor_name}_head_{head_suffix}' to config.yaml "
               f"then run: python scripts/evaluate.py --split {split}")
@@ -281,7 +292,7 @@ def main():
 
     # finetuning, train on --train-split (gt by default)
     train_split = args.train_split
-    cache_path = cache_dir / f"{extractor_name}_{train_split}.npz"
+    cache_path = cache_dir / cache_name(extractor_name, train_split, grouped)
     if not cache_path.exists():
         raise FileNotFoundError(
             f"No cached embeddings at {cache_path}.\n"
@@ -313,7 +324,7 @@ def main():
     # per epoch eval: validate on a DIFFERENT split than we train on.
     # normally train=gt so we validate on val, but if training on val, validate on gt instead
     eval_split = "val" if train_split != "val" else "gt"
-    val_cache = cache_dir / f"{extractor_name}_{eval_split}.npz"
+    val_cache = cache_dir / cache_name(extractor_name, eval_split, grouped)
     run_val_eval = val_cache.exists()
     if not run_val_eval:
         print(f"[warn] No {eval_split} cache at {val_cache}, skipping per-epoch eval.\n"
@@ -450,7 +461,7 @@ def main():
     print(f"\nHead weights saved to {head_path}")
 
     # apply head to the training split's cache, save projected cache.
-    out_path = cache_dir / f"{extractor_name}_head_{head_suffix}_{train_split}.npz"
+    out_path = cache_dir / cache_name(f"{extractor_name}_head_{head_suffix}", train_split, grouped)
     apply_head_to_split(head, cache_path, out_path, batch_size, device)
     print(f"\nProjected {train_split} (trained on {train_split}) saved.")
     print(f"To project other splits from this head: "

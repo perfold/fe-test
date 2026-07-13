@@ -15,8 +15,21 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.extractors.registry import get_extractor
 
+# build a class to class-group map
+def build_group_map(cfg: dict) -> dict | None:
+    cg = cfg.get("class_groups", {})
+    if not cg.get("enabled", False):
+        return None
+    class_to_group = {}
+    for grp, members in cg.get("groups", {}).items():
+        for cls in members:
+            if cls in class_to_group: # a class mapped into two groups is a config bug
+                raise ValueError(f"class '{cls}' appears in multiple groups")
+            class_to_group[cls] = grp
+    return class_to_group
+
 # load chip dataset, return the paths and labels of the chips
-def load_chip_dataset(chips_dir: Path) -> tuple[list[Path], list[str]]:
+def load_chip_dataset(chips_dir: Path, group_map: dict | None = None) -> tuple[list[Path], list[str]]:
     paths, labels = [], []
     chips_dir = Path(chips_dir)
 
@@ -27,14 +40,27 @@ def load_chip_dataset(chips_dir: Path) -> tuple[list[Path], list[str]]:
     if not class_dirs:
         raise ValueError(f"No class subdirectories found in {chips_dir}")
 
+    unmapped = set() 
     for class_dir in class_dirs:
         class_name = class_dir.name
+        if group_map is not None:
+            if class_name not in group_map: 
+                unmapped.add(class_name)
+                continue
+            label = group_map[class_name]
+        else:
+            label = class_name
+
         chip_files = sorted(class_dir.glob("*.jpg")) + sorted(class_dir.glob("*.png"))
         for chip_path in chip_files:
             paths.append(chip_path)
-            labels.append(class_name)
+            labels.append(label)
 
-    print(f"Loaded {len(paths)} chips across {len(class_dirs)} classes from {chips_dir}")
+    n_classes = len(set(labels))
+    if unmapped:
+        print(f"WARNING: {sorted(unmapped)} not in any group -- skipped. "
+              f"check class_groups covers every extracted folder.")
+    print(f"Loaded {len(paths)} chips -> {n_classes} {'groups' if group_map else 'classes'} from {chips_dir}")
     return paths, labels
 
 # run feature extractor on all chips, in batches
@@ -94,14 +120,16 @@ def main():
     cache_dir.mkdir(parents=True, exist_ok=True)
     image_size = cfg["chips"].get("image_size", 224)
 
-    paths, labels = load_chip_dataset(chips_dir)
+    group_map = build_group_map(cfg) 
+    paths, labels = load_chip_dataset(chips_dir, group_map=group_map)
 
     extractors_cfg = cfg.get("extractors", [])
     enabled = [e["name"] for e in extractors_cfg if e.get("enabled", True)]
     print(f"Extractors to run: {enabled}")
 
+    suffix = "grouped" if group_map is not None else "ungrouped"
     for ext_name in enabled:
-        cache_path = cache_dir / f"{ext_name}_{args.split}.npz"
+        cache_path = cache_dir / f"{ext_name}_{args.split}_{suffix}.npz"
 
         if cache_path.exists() and not args.force:
             print(f"\n[{ext_name}] Cache exists at {cache_path}, skipping. "

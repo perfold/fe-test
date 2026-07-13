@@ -21,6 +21,21 @@ from sklearn.preprocessing import LabelEncoder
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+# build a class to class-group map
+def build_group_map(cfg: dict) -> dict | None:
+    cg = cfg.get("class_groups", {})
+    if not cg.get("enabled", False):
+        return None
+    class_to_group = {}
+    for grp, members in cg.get("groups", {}).items():
+        for cls in members:
+            if cls in class_to_group: # a class mapped into two groups is a config bug
+                raise ValueError(f"class '{cls}' appears in multiple groups")
+            class_to_group[cls] = grp
+    return class_to_group
+
+def cache_name(ext_name: str, split: str, grouped: bool) -> str:
+    return f"{ext_name}_{split}_{'grouped' if grouped else 'ungrouped'}.npz"
 
 def load_cache(cache_path: Path) -> tuple[np.ndarray, np.ndarray]:
     data = np.load(cache_path, allow_pickle=True)
@@ -37,11 +52,12 @@ def compute_metrics(
     train_embeddings: np.ndarray,
     train_labels: np.ndarray,
     knn_k: int = 5,
+    umap_seed: int = 67,
 ) -> dict:
     le = LabelEncoder()
     label_ids = le.fit_transform(labels)
 
-    sil = silhouette_score(embeddings, label_ids, metric="euclidean", sample_size=5000)
+    sil = silhouette_score(embeddings, label_ids, metric="euclidean", sample_size=5000, random_state=umap_seed)
     db = davies_bouldin_score(embeddings, label_ids)
 
     # fit knn using data
@@ -106,8 +122,8 @@ def make_umap_plot(
     reduced = reducer.fit_transform(embeddings)
 
     classes = sorted(set(labels))
-    cmap = plt.get_cmap("tab20")
-    colors = {cls: cmap(i / len(classes)) for i, cls in enumerate(classes)}
+    cmap = plt.get_cmap("tab10")
+    colors = {cls: cmap(i) for i, cls in enumerate(classes)}
 
     fig, ax = plt.subplots(figsize=(10, 8))
     for cls in classes:
@@ -141,6 +157,7 @@ def main():
     with open(args.config) as f:
         cfg = yaml.safe_load(f)
 
+    grouped = build_group_map(cfg) is not None
     cache_dir = Path(cfg["data"]["cache_dir"])
     plots_dir = Path(cfg["results"]["plots_dir"])
     metrics_dir = Path(cfg["results"]["metrics_dir"])
@@ -159,7 +176,7 @@ def main():
     all_results = {}
 
     for ext_name in enabled:
-        cache_path = cache_dir / f"{ext_name}_{args.split}.npz"
+        cache_path = cache_dir / cache_name(ext_name, args.split, grouped)
         if not cache_path.exists():
             print(f"[{ext_name}] No cache at {cache_path}, run run_embeddings.py first.")
             continue
@@ -169,7 +186,7 @@ def main():
         print(f"Embeddings: {embeddings.shape}, Classes: {sorted(set(labels))}")
 
         # fit knn on gt (train) embeddings
-        train_cache = cache_dir / f"{ext_name}_{args.train_split}.npz"
+        train_cache = cache_dir / cache_name(ext_name, args.train_split, grouped)
         if not train_cache.exists():
             print(f"[{ext_name}] No train cache at {train_cache}. Skipping.")
             continue
@@ -192,7 +209,7 @@ def main():
         metrics = compute_metrics(embeddings, labels,
                                   train_embeddings=train_embeddings,
                                   train_labels=train_labels,
-                                  knn_k=knn_k)
+                                  knn_k=knn_k, umap_seed=umap_seed)
         all_results[ext_name] = metrics
 
         print(f"F1 (macro):      {metrics['f1_macro']:.4f}  (higher better)")
@@ -204,7 +221,8 @@ def main():
             print(f"{cls:<20} {acc:.3f}")
 
         if not args.no_umap:
-            plot_path = plots_dir / f"umap_{ext_name}_{args.split}.png"
+            tag = "grouped" if grouped else "ungrouped"
+            plot_path = plots_dir / f"umap_{ext_name}_{args.split}_{tag}.png"
             make_umap_plot(
                 embeddings, labels,
                 title=f"{ext_name} UMAP ({args.split})",
@@ -215,7 +233,8 @@ def main():
             )
 
     # save metrics to JSON
-    metrics_path = metrics_dir / f"results_{args.split}.json"
+    tag = "grouped" if grouped else "ungrouped"
+    metrics_path = metrics_dir / f"results_{args.split}_{tag}.json"
     with open(metrics_path, "w") as f:
         json.dump(all_results, f, indent=2)
     print(f"\nAll metrics saved to {metrics_path}")

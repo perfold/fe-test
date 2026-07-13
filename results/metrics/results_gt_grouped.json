@@ -1,0 +1,16 @@
+{
+  "dinov3_convnext_base": {
+    "f1_macro": 0.9076582779855056,
+    "silhouette": 0.01780194789171219,
+    "davies_bouldin": 4.679896162391509,
+    "knn_accuracy": 0.9076011846001975,
+    "per_class_knn": {
+      "2-3-wheeler": 0.9114017769002961,
+      "human": 0.9294175715695953,
+      "large-vehicle": 0.8548864758144127,
+      "small-vehicle": 0.930898321816387
+    },
+    "n_samples": 10130,
+    "n_classes": 4
+  }
+}

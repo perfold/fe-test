@@ -10,3 +10,4 @@ transformers
 scikit-learn
 umap-learn
 hf
+umap-learn

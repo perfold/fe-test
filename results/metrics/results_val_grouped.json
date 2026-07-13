@@ -1,0 +1,34 @@
+{
+  "dinov3_convnext_base_head_triplet": {
+    "f1_macro": 0.7461293257968885,
+    "silhouette": 0.48174217343330383,
+    "davies_bouldin": 1.4079131807079044,
+    "knn_accuracy": 0.8964226747385801,
+    "per_class_knn": {
+      "2-wheeler": 0.8594704684317719,
+      "3-wheeler": 0.724373576309795,
+      "bus": 0.7682926829268293,
+      "human": 0.9132397191574724,
+      "small-vehicle": 0.9259121370067014,
+      "truck": 0.5740740740740741
+    },
+    "n_samples": 9085,
+    "n_classes": 6
+  },
+  "dinov3_convnext_base_head_supcon": {
+    "f1_macro": 0.7500067027403468,
+    "silhouette": 0.4998244643211365,
+    "davies_bouldin": 1.3364079784531617,
+    "knn_accuracy": 0.8966428178315905,
+    "per_class_knn": {
+      "2-wheeler": 0.8564154786150713,
+      "3-wheeler": 0.7425968109339408,
+      "bus": 0.7195121951219512,
+      "human": 0.9207622868605817,
+      "small-vehicle": 0.9231198808637379,
+      "truck": 0.5787037037037037
+    },
+    "n_samples": 9085,
+    "n_classes": 6
+  }
+}

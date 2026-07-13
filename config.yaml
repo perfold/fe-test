@@ -10,14 +10,14 @@ visdrone:
   val_root: /path/to/VisDrone2019-DET-val
   test_root: /path/to/VisDrone2019-DET-test-dev
 
-chips: # these filters only apply to the gt/train split, val & test are extracted unfiltered
-  min_size: 32 # skip chips smaller than this (px)
-  max_per_class: 2000 # cap per class to handle imbalance
+chips: # these filters apply to all splits
+  min_size: 16 # skip chips smaller than this (px)
+  max_per_class: auto # cap per class to handle imbalance, set at lowest class count post filter
   image_size: 224 # resize to this before embedding
 
   # occlusion/truncation filter (VisDrone flags: 0=none, 1=partial, 2=heavy)
-  max_occlusion: 2
-  max_truncation: 2
+  max_occlusion: 0
+  max_truncation: 0
 
 # VisDrone class mapping
 # 0=ignored, 11=others, both excluded
@@ -41,8 +41,10 @@ class_groups:
   groups:
     human: [pedestrian, person]
     small-vehicle: [car, van]
-    large-vehicle: [truck, bus]
-    2-3-wheeler: [bicycle, tricycle, motor, awning-tricycle]
+    2-wheeler: [bicycle, motor]
+    3-wheeler: [tricycle, awning-tricycle]
+    truck: [truck]
+    bus: [bus]
 
 extractors: # Which extractors to run
   - name: osnet_x0_25
@@ -60,7 +62,7 @@ extractors: # Which extractors to run
   - name: dinov3_convnext_large
     enabled: false
   - name: dinov3_convnext_base_head_triplet
-    enabled: false
+    enabled: true
   - name: dinov3_convnext_base_head_supcon
     enabled: true
   - name: dinov3_convnext_base_head_triplet_trainedon_val
